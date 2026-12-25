@@ -6,9 +6,13 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
+# pyrefly: ignore[missing-import]
 import asyncpg
+# pyrefly: ignore[missing-import]
 from mcp.server.mcpserver import Context, MCPServer
+# pyrefly: ignore[missing-import]
 from mcp.server.mcpserver.exceptions import ToolError
+# pyrefly: ignore[missing-import]
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import Field
 
@@ -18,6 +22,21 @@ DATABASE_URL = os.getenv(
 )
 MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
 MCP_PORT = int(os.getenv("MCP_PORT", "8001"))
+
+_default_allowed_hosts = "mcp:*,mcp:8001,127.0.0.1:*,localhost:*,*.vercel.app"
+MCP_ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.getenv("MCP_ALLOWED_HOSTS", _default_allowed_hosts).split(",")
+    if h.strip()
+]
+MCP_VALIDATE_HOST = os.getenv("MCP_VALIDATE_HOST", "true").lower() == "true"
+MCP_VALIDATE_ORIGIN = os.getenv("MCP_VALIDATE_ORIGIN", "false").lower() == "true"
+DB_DISABLE_PREPARED_STATEMENTS = (
+    os.getenv("DB_DISABLE_PREPARED_STATEMENTS", "false").lower() == "true"
+    or "-pooler" in DATABASE_URL
+)
+DB_POOL_MIN_SIZE = int(os.getenv("DB_POOL_MIN_SIZE", "1"))
+DB_POOL_MAX_SIZE = int(os.getenv("DB_POOL_MAX_SIZE", "5"))
 
 POLICY_TEXT = (
     "1. Standard customers: eligible within 7 days of delivery.\n"
@@ -37,7 +56,13 @@ class AppContext:
 @asynccontextmanager
 async def app_lifespan(server: MCPServer) -> AsyncIterator[AppContext]:
     """Create and cleanly close the PostgreSQL connection pool."""
-    pool = await asyncpg.create_pool(DATABASE_URL, min_size=1, max_size=10)
+    pool_kwargs: dict[str, Any] = {
+        "min_size": DB_POOL_MIN_SIZE,
+        "max_size": DB_POOL_MAX_SIZE,
+    }
+    if DB_DISABLE_PREPARED_STATEMENTS:
+        pool_kwargs["statement_cache_size"] = 0
+    pool = await asyncpg.create_pool(DATABASE_URL, **pool_kwargs)
     try:
         yield AppContext(pool=pool)
     finally:
@@ -238,15 +263,34 @@ async def create_replacement_order(
     )
 
 
+transport_security = TransportSecuritySettings(
+    enable_dns_rebinding_protection=MCP_VALIDATE_HOST,
+    allowed_hosts=MCP_ALLOWED_HOSTS,
+    allowed_origins=[
+        "http://mcp:*",
+        "http://127.0.0.1:*",
+        "http://localhost:*",
+        "https://*.vercel.app",
+    ],
+    validate_host=MCP_VALIDATE_HOST,
+    validate_origin=MCP_VALIDATE_ORIGIN,
+)
+
+# ASGI app for Vercel Services (`entrypoint: "server:app"`)
+app = mcp.streamable_http_app(
+    streamable_http_path="/mcp",
+    stateless_http=True,
+    json_response=True,
+    transport_security=transport_security,
+)
+
+
 if __name__ == "__main__":
-    transport_security = TransportSecuritySettings(
-        enable_dns_rebinding_protection=True,
-        allowed_hosts=["mcp:*", "mcp:8001", "127.0.0.1:*", "localhost:*"],
-        allowed_origins=["http://mcp:*", "http://127.0.0.1:*", "http://localhost:*"],
-    )
     mcp.run(
         transport="streamable-http",
         host=MCP_HOST,
         port=MCP_PORT,
+        stateless_http=True,
+        json_response=True,
         transport_security=transport_security,
     )

@@ -41,11 +41,30 @@ if sys.platform == "win32":
 
 logger = logging.getLogger("opspilot.api")
 
+def normalize_mcp_url(raw_url: str) -> str:
+    """Ensure MCP_SERVER_URL ends with /mcp (Vercel service bindings omit path)."""
+    cleaned = raw_url.strip().rstrip("/")
+    if not cleaned:
+        return "http://127.0.0.1:8001/mcp"
+    if cleaned.endswith("/mcp"):
+        return cleaned
+    return f"{cleaned}/mcp"
+
+
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql://opspilot:opspilot_local_dev@127.0.0.1:5432/opspilot",
 )
-MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
+DATABASE_URL_UNPOOLED = os.getenv("DATABASE_URL_UNPOOLED", "").strip() or DATABASE_URL
+DB_DISABLE_PREPARED_STATEMENTS = (
+    os.getenv("DB_DISABLE_PREPARED_STATEMENTS", "false").lower() == "true"
+    or "-pooler" in DATABASE_URL
+)
+DB_POOL_MIN_SIZE = int(os.getenv("DB_POOL_MIN_SIZE", "1"))
+DB_POOL_MAX_SIZE = int(os.getenv("DB_POOL_MAX_SIZE", "5"))
+MCP_SERVER_URL = normalize_mcp_url(
+    os.getenv("MCP_SERVER_URL", "http://127.0.0.1:8001/mcp")
+)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "google:gemini-4-hydrogen")
 
 SESSION_COOKIE_NAME = "opspilot_session"
@@ -94,6 +113,15 @@ ALLOWED_ORIGINS = {
     for o in os.getenv("ALLOWED_ORIGINS", _default_origins).split(",")
     if o.strip()
 }
+if os.getenv("TRUST_VERCEL_DOMAIN", "false").lower() == "true":
+    for _vercel_host_var in (
+        "VERCEL_URL",
+        "VERCEL_BRANCH_URL",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+    ):
+        _host = os.getenv(_vercel_host_var, "").strip()
+        if _host:
+            ALLOWED_ORIGINS.add(_normalize_origin(f"https://{_host}"))
 
 CREATE_OPS_TICKETS_SQL = """
 CREATE TABLE IF NOT EXISTS ops_tickets (
@@ -342,44 +370,70 @@ class TicketDetailResponse(TicketResponse):
     pending_interrupts: list[dict[str, Any]] = Field(default_factory=list)
 
 
+async def _init_schema_and_checkpointer(pool: AsyncConnectionPool) -> AsyncPostgresSaver:
+    async with pool.connection() as conn:
+        await conn.execute(CREATE_OPS_TICKETS_SQL)
+        await conn.execute(ALTER_OPS_TICKETS_SQL)
+        await conn.execute(CREATE_OPS_TICKETS_INDEX_SQL)
+        await conn.execute(CREATE_OPS_TICKETS_IDEMPOTENCY_INDEX_SQL)
+        await conn.execute(CREATE_IDEMPOTENCY_REQUESTS_SQL)
+        await conn.execute(CREATE_APP_USERS_SQL)
+
+        if ENABLE_DEMO_ACCOUNTS:
+            demo_password = os.getenv("DEMO_SEED_PASSWORD", "OpsPilot@2026")
+            for email, full_name, role in DEMO_ACCOUNTS:
+                pw_hash = _hash_password(demo_password)
+                await conn.execute(
+                    """
+                    INSERT INTO app_users (email, full_name, role, password_hash)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (email) DO NOTHING
+                    """,
+                    (email, full_name, role, pw_hash),
+                )
+
+    checkpointer = AsyncPostgresSaver(pool)
+    await checkpointer.setup()
+    return checkpointer
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    prepare_threshold = None if DB_DISABLE_PREPARED_STATEMENTS else 0
     pool = AsyncConnectionPool(
         conninfo=DATABASE_URL,
-        min_size=1,
-        max_size=10,
+        min_size=DB_POOL_MIN_SIZE,
+        max_size=DB_POOL_MAX_SIZE,
         open=False,
         kwargs={
             "autocommit": True,
             "row_factory": dict_row,
-            "prepare_threshold": 0,
+            "prepare_threshold": prepare_threshold,
         },
     )
     await pool.open()
     try:
-        async with pool.connection() as conn:
-            await conn.execute(CREATE_OPS_TICKETS_SQL)
-            await conn.execute(ALTER_OPS_TICKETS_SQL)
-            await conn.execute(CREATE_OPS_TICKETS_INDEX_SQL)
-            await conn.execute(CREATE_OPS_TICKETS_IDEMPOTENCY_INDEX_SQL)
-            await conn.execute(CREATE_IDEMPOTENCY_REQUESTS_SQL)
-            await conn.execute(CREATE_APP_USERS_SQL)
+        if DATABASE_URL_UNPOOLED != DATABASE_URL:
+            setup_pool = AsyncConnectionPool(
+                conninfo=DATABASE_URL_UNPOOLED,
+                min_size=1,
+                max_size=2,
+                open=False,
+                kwargs={
+                    "autocommit": True,
+                    "row_factory": dict_row,
+                    "prepare_threshold": 0,
+                },
+            )
+            await setup_pool.open()
+            try:
+                await _init_schema_and_checkpointer(setup_pool)
+            finally:
+                await setup_pool.close()
+            checkpointer = AsyncPostgresSaver(pool)
+        else:
+            checkpointer = await _init_schema_and_checkpointer(pool)
 
-            if ENABLE_DEMO_ACCOUNTS:
-                demo_password = os.getenv("DEMO_SEED_PASSWORD", "OpsPilot@2026")
-                for email, full_name, role in DEMO_ACCOUNTS:
-                    pw_hash = _hash_password(demo_password)
-                    await conn.execute(
-                        """
-                        INSERT INTO app_users (email, full_name, role, password_hash)
-                        VALUES (%s, %s, %s, %s)
-                        ON CONFLICT (email) DO NOTHING
-                        """,
-                        (email, full_name, role, pw_hash),
-                    )
-
-        checkpointer = AsyncPostgresSaver(pool)
-        await checkpointer.setup()
         graph = build_graph(
             checkpointer=checkpointer,
             mcp_url=MCP_SERVER_URL,

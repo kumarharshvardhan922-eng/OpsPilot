@@ -1,0 +1,51 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "web/",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "INTERNAL_API_URL"
+        }
+      ]
+    },
+    "api": {
+      "root": "api/",
+      "entrypoint": "main:app",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "mcp",
+          "format": "url",
+          "env": "MCP_SERVER_URL"
+        }
+      ],
+      "functions": {
+        "**/*.py": {
+          "maxDuration": 300,
+          "excludeFiles": "{tests/**,**/__pycache__/**}"
+        }
+      }
+    },
+    "mcp": {
+      "root": "mcp-server/",
+      "entrypoint": "server:app",
+      "functions": {
+        "**/*.py": {
+          "maxDuration": 120,
+          "excludeFiles": "{**/__pycache__/**}"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": { "service": "web" }
+    }
+  ]
+}
