@@ -1,0 +1,27 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Local database dumps (keep folder via .gitkeep)
+backups/*.sql
+backups/*.dump
+
+# Logs & OS noise
+*.log
+.DS_Store
+Thumbs.db

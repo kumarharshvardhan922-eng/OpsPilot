@@ -1,0 +1,205 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="porcelain"] {
+  --shell-dark: #0e1a26;
+  --shell-dark-surface: #152433;
+  --shell-dark-active: #18323e;
+  --shell-dark-border: #203345;
+  --shell-brand-mint: #5cd6c2;
+  --shell-brand-ink: #0b1921;
+  --shell-text: #f1f5f9;
+  --shell-muted: #8fa3b8;
+
+  --bg-canvas: #f4f7fa;
+  --bg-surface: #ffffff;
+  --bg-recessed: #f7fafc;
+  --border-hairline: #e3e9f0;
+  --ink-primary: #0f1a26;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+
+  --brand: #142636;
+  --brand-hover: #0e1a26;
+  --brand-soft: #e8f1f4;
+  --brand-ink: #ffffff;
+
+  --accent-read: #0f766e;
+  --accent-read-soft: #e6f4f2;
+  --accent-review: #b45309;
+  --accent-review-soft: #fdf3e3;
+  --accent-approved: #15803d;
+  --accent-approved-soft: #e8f6ee;
+  --accent-blocked: #be123c;
+  --accent-blocked-soft: #fcecef;
+  --accent-vip: #4338ca;
+  --accent-vip-soft: #eef2ff;
+
+  --shadow-card: 0 1px 2px rgba(15, 26, 38, 0.03),
+    0 8px 24px -16px rgba(15, 26, 38, 0.08);
+  --dashboard-bg-image: url("/dashboard-bg-light.jpg");
+  --dashboard-bg-opacity: 0.25;
+  --dashboard-bg-tint: rgba(244, 247, 250, 0.72);
+
+  /* Token aliases */
+  --op-canvas: var(--bg-canvas);
+  --op-surface: var(--bg-surface);
+  --op-subtle: var(--bg-recessed);
+  --op-border: var(--border-hairline);
+  --op-ink: var(--ink-primary);
+  --op-muted: var(--ink-muted);
+  --op-teal: var(--accent-read);
+  --op-teal-soft: var(--accent-read-soft);
+  --op-amber: var(--accent-review);
+  --op-amber-soft: var(--accent-review-soft);
+  --op-sage: var(--accent-approved);
+  --op-sage-soft: var(--accent-approved-soft);
+  --op-rose: var(--accent-blocked);
+  --op-rose-soft: var(--accent-blocked-soft);
+  --op-indigo: var(--accent-vip);
+  --op-indigo-soft: var(--accent-vip-soft);
+  --op-shadow: var(--shadow-card);
+
+  --radius-card: 16px;
+  --radius-tile: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  color-scheme: light;
+}
+
+[data-theme="graphite"] {
+  --shell-dark: #0b1117;
+  --shell-dark-surface: #121922;
+  --shell-dark-active: #172b36;
+  --shell-dark-border: #22303d;
+  --shell-brand-mint: #2dd4bf;
+  --shell-brand-ink: #0b1921;
+  --shell-text: #f1f5f9;
+  --shell-muted: #8a98ab;
+
+  --bg-canvas: #12161d;
+  --bg-surface: #181e27;
+  --bg-recessed: #1d2430;
+  --border-hairline: #283140;
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #b6c2d2;
+  --ink-muted: #8a98ab;
+
+  --brand: #2dd4bf;
+  --brand-hover: #5eead4;
+  --brand-soft: rgba(45, 212, 191, 0.14);
+  --brand-ink: #0b1921;
+
+  --accent-read: #2dd4bf;
+  --accent-read-soft: rgba(45, 212, 191, 0.14);
+  --accent-review: #f59e0b;
+  --accent-review-soft: rgba(245, 158, 11, 0.14);
+  --accent-approved: #4ade80;
+  --accent-approved-soft: rgba(74, 222, 128, 0.14);
+  --accent-blocked: #fb7185;
+  --accent-blocked-soft: rgba(251, 113, 133, 0.14);
+  --accent-vip: #818cf8;
+  --accent-vip-soft: rgba(129, 140, 248, 0.14);
+
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 24px -16px rgba(0, 0, 0, 0.6);
+  --dashboard-bg-image: radial-gradient(
+      circle at 18% 85%,
+      rgba(45, 212, 191, 0.09),
+      transparent 48%
+    ),
+    radial-gradient(
+      circle at 82% 88%,
+      rgba(245, 158, 11, 0.08),
+      transparent 45%
+    );
+  --dashboard-bg-opacity: 0.95;
+  --dashboard-bg-tint: rgba(18, 22, 29, 0.25);
+
+  --op-canvas: var(--bg-canvas);
+  --op-surface: var(--bg-surface);
+  --op-subtle: var(--bg-recessed);
+  --op-border: var(--border-hairline);
+  --op-ink: var(--ink-primary);
+  --op-muted: var(--ink-muted);
+  --op-teal: var(--accent-read);
+  --op-teal-soft: var(--accent-read-soft);
+  --op-amber: var(--accent-review);
+  --op-amber-soft: var(--accent-review-soft);
+  --op-sage: var(--accent-approved);
+  --op-sage-soft: var(--accent-approved-soft);
+  --op-rose: var(--accent-blocked);
+  --op-rose-soft: var(--accent-blocked-soft);
+  --op-indigo: var(--accent-vip);
+  --op-indigo-soft: var(--accent-vip-soft);
+  --op-shadow: var(--shadow-card);
+  color-scheme: dark;
+}
+
+[data-density="compact"] main {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: "DM Sans Variable", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.font-mono,
+code,
+pre,
+kbd {
+  font-family: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo,
+    Monaco, Consolas, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--accent-read);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-hairline);
+  border-radius: 9999px;
+}
+
+.dashboard-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--bg-canvas);
+  background-image: linear-gradient(
+      var(--dashboard-bg-tint),
+      var(--dashboard-bg-tint)
+    ),
+    var(--dashboard-bg-image);
+  background-size: cover;
+  background-position: center bottom;
+  background-repeat: no-repeat;
+  opacity: var(--dashboard-bg-opacity);
+  transform: scale(1.04);
+  transform-origin: center;
+  transition: opacity 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-backdrop {
+    transition: none;
+  }
+}
