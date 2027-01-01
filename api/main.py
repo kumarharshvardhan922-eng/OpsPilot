@@ -72,8 +72,17 @@ SESSION_TTL_SECONDS = 12 * 60 * 60
 AUTH_COOKIE_SECURE = os.getenv("AUTH_COOKIE_SECURE", "false").lower() == "true"
 ENABLE_DEMO_ACCOUNTS = os.getenv("ENABLE_DEMO_ACCOUNTS", "true").lower() == "true"
 
+_is_vercel_prod = os.getenv("VERCEL_ENV", "").strip().lower() == "production"
+_disable_docs_env = os.getenv("DISABLE_API_DOCS", "").strip().lower()
+DISABLE_API_DOCS = (
+    _disable_docs_env == "true"
+    or (_is_vercel_prod and _disable_docs_env != "false")
+)
+
 _raw_auth_secret = os.getenv("AUTH_SECRET", "").strip()
 if not _raw_auth_secret:
+    if _is_vercel_prod or os.getenv("REQUIRE_AUTH_SECRET", "false").lower() == "true":
+        raise RuntimeError("AUTH_SECRET must be set in production.")
     logger.warning("AUTH_SECRET is not set; generating ephemeral runtime secret.")
     _raw_auth_secret = secrets.token_hex(32)
 AUTH_SECRET_BYTES = _raw_auth_secret.encode("utf-8")
@@ -448,7 +457,14 @@ async def lifespan(app: FastAPI):
         await pool.close()
 
 
-app = FastAPI(title="OpsPilot API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="OpsPilot API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url=None if DISABLE_API_DOCS else "/docs",
+    redoc_url=None if DISABLE_API_DOCS else "/redoc",
+    openapi_url=None if DISABLE_API_DOCS else "/openapi.json",
+)
 
 app.add_middleware(
     CORSMiddleware,
